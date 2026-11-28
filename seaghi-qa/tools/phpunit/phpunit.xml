@@ -21,5 +21,9 @@
             <directory suffix=".php">../../../seaghi-battle/src</directory>
             <directory suffix=".php">../../../seaghi-shop/src</directory>
         </include>
+        <!-- Seed data for dev, not production code -->
+        <exclude>
+            <directory>../../../seaghi-shop/src/Shop/DataFixtures</directory>
+        </exclude>
     </source>
 </phpunit>

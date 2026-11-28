@@ -13,10 +13,8 @@ readonly class MonsterListRequest
 {
     public function __construct(
         #[Assert\Positive]
-        #[Assert\NotNull]
         public int $levelMin,
         #[Assert\Positive]
-        #[Assert\NotNull]
         public int $levelMax,
     ) {
     }

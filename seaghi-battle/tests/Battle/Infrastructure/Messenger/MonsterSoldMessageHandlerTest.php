@@ -6,11 +6,12 @@ namespace App\Tests\Battle\Infrastructure\Messenger;
 
 use App\Battle\Application\UseCase\SpawnMonster;
 use App\Battle\Infrastructure\Messenger\MessageValidatorInterface;
-use App\Battle\Infrastructure\Messenger\MonsterSoldMessage;
+use App\Battle\Infrastructure\Messenger\Message\MonsterSoldMessage;
 use App\Battle\Infrastructure\Messenger\MonsterSoldMessageHandler;
 use App\Battle\Port\DataContract\SpawnMonsterDto;
 use Exception;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Uid\Uuid;
@@ -18,20 +19,18 @@ use Symfony\Component\Uid\Uuid;
 class MonsterSoldMessageHandlerTest extends TestCase
 {
     private MonsterSoldMessageHandler $messageHandler;
-    private MessageValidatorInterface $validator;
+    private MessageValidatorInterface&Stub $validator;
     private SpawnMonster&MockObject $spawnMonster;
-    private LoggerInterface $logger;
 
     protected function setUp(): void
     {
         $this->validator = $this->createStub(MessageValidatorInterface::class);
         $this->spawnMonster = $this->createMock(SpawnMonster::class);
-        $this->logger = $this->createStub(LoggerInterface::class);
 
         $this->messageHandler = new MonsterSoldMessageHandler(
             $this->validator,
             $this->spawnMonster,
-            $this->logger,
+            $this->createStub(LoggerInterface::class),
         );
     }
 
