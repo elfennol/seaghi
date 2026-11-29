@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Battle\Infrastructure\Messenger;
 
 use App\Battle\Application\UseCase\SpawnMonster;
+use App\Battle\Infrastructure\Messenger\Message\MonsterSoldMessage;
 use Exception;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;

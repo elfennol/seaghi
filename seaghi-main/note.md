@@ -136,13 +136,29 @@ We can communicate between contexts in many ways:
 - With messages (`symfony/messenger`)
 - ...
 
+Contexts share a published contract, never code: a stable message type name (e.g. `shop.monster_sold`) and a body format (e.g. JSON). They never share class names or namespaces, so each context can rename or move its classes freely. The producer owns the type name. In Symfony, it is set with `#[AsMessage(serializedTypeName: ...)]`.
+
+A message sent to another context is a `Port/DataContract` DTO of the producer. A message received from another context is the input of a delivery adapter (the message handler), like an HTTP request for a controller, so it lives in the consumer's `Infrastructure`.
+
+## Changing a contract: expand, migrate, contract
+
+When two parts of a system are deployed separately (two contexts, an app and its database, an API and its clients), a contract between them cannot change in one step. Use three deployments:
+
+1. **Expand:** the reader accepts both the old and the new form.
+2. **Migrate:** the writer switches to the new form.
+3. **Contract:** once nothing uses the old form any more, the reader drops it.
+
+Examples: renaming a message type (the consumer accepts both names before the producer sends the new one), renaming a database column, changing an API field.
+
+Source: Martin Fowler, "Parallel Change", https://martinfowler.com/bliki/ParallelChange.html
+
 ## Data holder objects are immutable
 
 Data holder objects (DTO, Message, ...) are immutable to avoid side effects and to ease debugging. It is a final and valid unit of data. We know the layer that created this data object, and we know that this object is not modified during its journey across layers.
 
 - DTOs should be used for only one use case. Avoid sharing the same DTO across multiple use cases (to prevent coupling changes between features).
 - When used with a controller, use one DTO for one view. Do not use one DTO for multiple views. Same for message handlers.
-- All cross-layer DTOs (Use Case inputs/outputs, read projections, and asynchronous messages) live under `Port/DataContract`.
+- All cross-layer DTOs (Use Case inputs/outputs, read projections, and messages sent to other contexts) live under `Port/DataContract`.
 - We avoid empty marker interfaces: `SendMessagePort::send(object $message)` handles any message DTO directly.
 
 ## Value Objects & Invariant Guards
@@ -210,6 +226,10 @@ Any dependency that touches external state, framework containers, or I/O drivers
 - **Persistence / ORM**
 - **Network & Serialization**
 - **Third-Party APIs:**
+
+### Metadata-only annotations on DataContracts
+
+Annotations that only describe the data (validation rules, a message type name, ...) are tolerated on `Port/DataContract` DTOs when they avoid a mapping layer. They run no code in the Port layer. In PHP, an attribute is only instantiated when something reads it by reflection. If such an annotation defines a contract with the outside (e.g. the type name of a message sent to another context), a test must guard that contract.
 
 ## No Short-Circuiting (Strict Layer Separation)
 
@@ -283,7 +303,7 @@ interface TransactionPort
 Never dispatch asynchronous messages (e.g. RabbitMQ, Redis) inside or before the database transaction:
 - Dispatch messages strictly **after** `$this->transaction->run()` commits successfully.
 - If the transaction fails or rolls back, execution halts and the message is never sent.
-- **The Dual-Write Tradeoff:** Dispatching post-commit leaves a small residual risk: if the database commits and the process or message broker crashes immediately afterwards before `send()`, the message is lost. In Symfony 7.4, post-commit dispatching is an accepted pragmatic compromise. For mission-critical consistency, the target pattern is the **Transactional Outbox Pattern** (natively supported via `OutboxMiddleware` in Symfony 8.2+ or via Symfony Messenger's Doctrine transport), which stores the message in the database within the same atomic SQL transaction.
+- **The Dual-Write Tradeoff:** Dispatching post-commit leaves a small residual risk: if the database commits and the process or message broker crashes immediately afterwards before `send()`, the message is lost. Post-commit dispatching is an accepted pragmatic compromise here. For mission-critical consistency, the target pattern is the **Transactional Outbox**: the message is stored in the database within the same transaction as the data, then a separate relay process forwards it to the broker. Symfony provides it as the `outbox` transport option (https://symfony.com/blog/new-in-symfony-8-2-messenger-outbox-and-claim-check).
 - **Test in PHPUnit:** Always write a unit test with `$sendMessageMock->expects($this->never())->method('send')` to verify that when a transaction fails, no message is dispatched.
 
 ## Comment
